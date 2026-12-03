@@ -9,7 +9,8 @@ import MainTabs from './src/screens/MainTabs';
 import LibraryScreen from './src/screens/LibraryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SearchScreen from './src/screens/SearchScreens';
-import DetailScreen from './src/screens/DetailScreen'; 
+import DetailScreen from './src/screens/DetailScreen';
+import ReaderScreen from './src/screens/ReaderScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -24,7 +25,8 @@ export default function App() {
           <Stack.Screen name="Library" component={LibraryScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="Search" component={SearchScreen} />
-          <Stack.Screen name="Detail" component={DetailScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Detail" component={DetailScreen} />
+          <Stack.Screen name="Reader" component={ReaderScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </View>
@@ -36,6 +38,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#0A0B18', // Fondo espacial de KAIRO
+    backgroundColor: '#0A0B18',
   },
 });

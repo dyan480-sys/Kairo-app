@@ -1,54 +1,55 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, FlatList, ActivityIndicator } from 'react-native';
+import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { COLORS } from '../theme/theme';
 
 export default function DetailScreen({ route, navigation }) {
-  // Estado para guardar los datos reales o los de ejemplo
+  // Estados para la Obra y los Capítulos
   const [obraData, setObraData] = useState(null);
+  const [capitulos, setCapitulos] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // ID de la obra que viene desde SearchScreens (si lo pasaste) o usamos uno por defecto
-  // NOTA: Para este ejemplo, asumimos que buscas por título o ID. 
-  // Lo ideal es pasar el ID en navigation.navigate('Detail', { id: '1' })
-  const { id } = route.params || { id: '1' }; 
+  // Obtenemos el ID de la obra (asegúrate de pasarlo desde SearchScreens)
+  const idObra = route.params?.id || route.params?.obra?.id_obra || 1; 
 
   useEffect(() => {
-    const fetchObraDetails = async () => {
+    const cargarDatos = async () => {
       try {
-        // INTENTAR CONECTAR CON EL BACKEND
-        // Asegúrate de que tu backend esté corriendo en el puerto 3000
-        const response = await fetch(`http://localhost:3000/obras/${id}`); 
-        
-        if (response.ok) {
-          const data = await response.json();
-          // Aquí mapeamos los datos de la BD a lo que necesita la UI
-          setObraData({
-            titulo: data.titulo,
-            autor: data.autor,
-            desc: data.descripcion,
-            img: null, // Las imágenes locales no vienen de la BD, se manejan aparte
-            generos: ['Acción', 'Fantasía'] // Ejemplo, la BD debería devolver esto
-          });
-        } else {
-          throw new Error('Obra no encontrada');
+        // 1. Cargar detalles de la obra
+        const resObra = await fetch(`http://localhost:3000/obras/${idObra}`);
+        if (resObra.ok) {
+          const dataObra = await resObra.json();
+          setObraData(dataObra);
+        }
+
+        // 2. Cargar capítulos reales desde el backend
+        const resCaps = await fetch(`http://localhost:3000/obras/${idObra}/capitulos`);
+        if (resCaps.ok) {
+          const dataCaps = await resCaps.json();
+          setCapitulos(dataCaps);
         }
       } catch (error) {
-        console.log("Usando datos locales por error de conexión:", error);
-        // DATOS DE RESPALDO (Si el backend falla)
+        console.error("Error cargando datos:", error);
+        // Datos de respaldo si falla el backend
         setObraData({
-          titulo: "Solo Leveling",
-          autor: "Chugong",
-          desc: "Sinopsis completa de Solo Leveling. Sung Jin-Woo es el cazador más débil...",
-          img: require('../../assets/covers/solo-leveling.jpeg'), // Imagen local de respaldo
-          generos: ["Acción", "Fantasía"]
+          titulo: "Solo Leveling", autor: "Chugong", 
+          descripcion: "Sinopsis de respaldo...", generos: ["Acción"]
         });
       } finally {
         setLoading(false);
       }
     };
 
-    fetchObraDetails();
-  }, [id]);
+    cargarDatos();
+  }, [idObra]);
+
+  // Función para manejar el clic en un capítulo
+  const handleCapituloPress = (capitulo) => {
+    // Navegamos al Reader pasando la URL real del PDF
+    navigation.navigate('Reader', { 
+      pdfUrl: capitulo.contenido_url, 
+      titulo: capitulo.titulo_capitulo || `Capítulo ${capitulo.numero_capitulo}`
+    });
+  };
 
   if (loading) {
     return (
@@ -58,28 +59,19 @@ export default function DetailScreen({ route, navigation }) {
     );
   }
 
-  // Datos de capítulos (por ahora simulados, luego vendrán de la BD)
-  const capitulos = [
-    { id: '1', num: 1, titulo: 'El comienzo' },
-    { id: '2', num: 2, titulo: 'El despertar' },
-    { id: '3', num: 3, titulo: 'La primera prueba' },
-  ];
-
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       
-      {/* BOTÓN VOLVER ARRIBA DEL TODO (Fuera de la zona de contenido) */}
+      {/* BOTÓN VOLVER */}
       <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
         <Text style={styles.backButtonText}>← Volver</Text>
       </TouchableOpacity>
 
       {/* CONTENIDO PRINCIPAL */}
       <View style={styles.mainContent}>
-        
-        {/* COLUMNA IZQUIERDA: PORTADA */}
         <View style={styles.coverColumn}>
           <Image 
-            source={obraData.img || require('../../assets/kairo-logo.png')} 
+            source={route.params?.obra?.img || (obraData?.portada_url ? { uri: obraData.portada_url } : require('../../assets/covers/solo-leveling.jpeg'))} 
             style={styles.coverImage} 
             resizeMode="cover"
           />
@@ -88,34 +80,40 @@ export default function DetailScreen({ route, navigation }) {
           </TouchableOpacity>
         </View>
 
-        {/* COLUMNA DERECHA: INFO */}
         <View style={styles.infoColumn}>
-          <Text style={styles.title}>{obraData.titulo}</Text>
-          <Text style={styles.author}>{obraData.autor}</Text>
+          <Text style={styles.title}>{obraData?.titulo}</Text>
+          <Text style={styles.author}>{obraData?.autor}</Text>
           
           <View style={styles.tagsRow}>
-            {obraData.generos?.map((g, i) => (
-              <Text key={i} style={styles.tag}>{g}</Text>
+            {obraData?.generos?.map((g, i) => (
+              <Text key={i} style={styles.tag}>{g.nombre_genero || g}</Text>
             ))}
             <Text style={styles.tagStatus}>En Emisión</Text>
           </View>
 
           <Text style={styles.descTitle}>Sinopsis</Text>
-          <Text style={styles.description}>{obraData.desc}</Text>
+          <Text style={styles.description}>{obraData?.descripcion}</Text>
         </View>
       </View>
 
       <View style={styles.divider} />
 
-      {/* LISTA DE CAPÍTULOS */}
+      {/* LISTA DE CAPÍTULOS REALES */}
       <View style={styles.capsContainer}>
         <Text style={styles.sectionTitle}>Capítulos ({capitulos.length})</Text>
+        
         {capitulos.map((cap) => (
-          <TouchableOpacity key={cap.id} style={styles.capItem}>
-            <View style={styles.capNumBox}><Text style={styles.capNum}>{cap.num}</Text></View>
+          <TouchableOpacity 
+            key={cap.id_capitulo} 
+            style={styles.capItem}
+            onPress={() => handleCapituloPress(cap)} // <-- AQUÍ CONECTAMOS EL CLICK
+          >
+            <View style={styles.capNumBox}>
+              <Text style={styles.capNum}>{cap.numero_capitulo}</Text>
+            </View>
             <View style={{flex:1}}>
-              <Text style={styles.capTitle}>Capítulo {cap.num}: {cap.titulo}</Text>
-              <Text style={styles.capDate}>Hoy, 10:00 AM</Text>
+              <Text style={styles.capTitle}>Capítulo {cap.numero_capitulo}: {cap.titulo_capitulo || ''}</Text>
+              <Text style={styles.capDate}>Disponible</Text>
             </View>
             <Text style={styles.downloadIcon}>⬇</Text>
           </TouchableOpacity>
@@ -125,10 +123,28 @@ export default function DetailScreen({ route, navigation }) {
       <View style={{ height: 50 }} />
     </ScrollView>
   );
+  const renderItem = ({ item }) => (
+    <TouchableOpacity 
+      style={styles.capituloItem} 
+      onPress={() => {
+        // NAVEGA AL LECTOR PASANDO LA RUTA REAL DE LA BD
+        navigation.navigate('Reader', { 
+          pdfUrl: item.contenido_url, // Viene de PostgreSQL
+          titulo: item.titulo_capitulo || `Capítulo ${item.numero_capitulo}`
+        });
+      }}
+    >
+      {/* Tu diseño visual de tarjeta se queda igual */}
+      <View style={styles.capNumBox}><Text style={styles.capNum}>{item.numero_capitulo}</Text></View>
+      <View style={{flex:1}}>
+        <Text style={styles.capTitle}>Capítulo {item.numero_capitulo}: {item.titulo_capitulo || ''}</Text>
+      </View>
+    </TouchableOpacity>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, padding: 24, paddingTop: 60 }, // Más padding arriba para el botón
+  container: { flex: 1, backgroundColor: COLORS.background, padding: 24, paddingTop: 60 },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
   
   backButton: { 
@@ -169,4 +185,6 @@ const styles = StyleSheet.create({
   capTitle: { color: COLORS.white, fontSize: 14, fontWeight: '600' },
   capDate: { color: COLORS.gray, fontSize: 11, marginTop: 2 },
   downloadIcon: { color: COLORS.gray, fontSize: 16 },
-});
+}
+  
+);
