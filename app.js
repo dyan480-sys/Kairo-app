@@ -11,13 +11,17 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import SearchScreen from './src/screens/SearchScreens';
 import DetailScreen from './src/screens/DetailScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
+import ObrasGuardadasScreen from './src/screens/ObrasGuardadasScreen';
+
+// 👇 Importar desde el archivo separado (rompe el ciclo)
+import { navigationRef } from './src/navigationRef';
 
 const Stack = createNativeStackNavigator();
 
 export default function App() {
   return (
     <View style={styles.container}>
-      <NavigationContainer>
+      <NavigationContainer ref={navigationRef}>
         <Stack.Navigator initialRouteName="Splash" screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Splash" component={SplashScreen} />
           <Stack.Screen name="Login" component={LoginScreen} />
@@ -27,6 +31,7 @@ export default function App() {
           <Stack.Screen name="Search" component={SearchScreen} />
           <Stack.Screen name="Detail" component={DetailScreen} />
           <Stack.Screen name="Reader" component={ReaderScreen} />
+          <Stack.Screen name="ObrasGuardadas" component={ObrasGuardadasScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </View>

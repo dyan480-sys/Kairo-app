@@ -1,52 +1,138 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
 import { COLORS } from '../theme/theme';
 
+const API_BASE = 'http://localhost:3000';
+
 export default function ReaderScreen({ route, navigation }) {
-  const pdfUrl = route.params?.pdfUrl || '';
-  const titulo = route.params?.titulo || 'Capítulo';
-  const [pagina, setPagina] = useState(1);
-  const [totalPaginas, setTotalPaginas] = useState(1);
+  const capitulos = route.params?.capitulos || [];
+  const indiceInicial = route.params?.indice || 0;
+  const tituloObra = route.params?.tituloObra || '';
+  
+  const [indice, setIndice] = useState(indiceInicial);
+  const [cargando, setCargando] = useState(true);
+  const [debug, setDebug] = useState('');
 
-  const esUrlWeb = pdfUrl.startsWith('http');
+  // DIAGNÓSTICO: muestra en pantalla qué datos está recibiendo
+  useEffect(() => {
+    console.log('=== READER SCREEN DEBUG ===');
+    console.log('Total capítulos recibidos:', capitulos.length);
+    console.log('Índice inicial:', indiceInicial);
+    console.log('Índice actual:', indice);
+    console.log('Capítulo actual:', capitulos[indice]);
+    console.log('========================');
+    
+    setDebug(`Caps: ${capitulos.length} | Indice: ${indice} | Cap: ${capitulos[indice]?.numero_capitulo || 'N/A'}`);
+    setCargando(true);
+  }, [indice, capitulos]);
 
-  const goToPrevPage = () => setPagina((p) => Math.max(1, p - 1));
-  const goToNextPage = () => setPagina((p) => Math.min(totalPaginas, p + 1));
+  const capituloActual = capitulos[indice];
+  
+  let pdfUrl = '';
+  if (capituloActual && capituloActual.contenido_url) {
+    if (capituloActual.contenido_url.startsWith('http')) {
+      pdfUrl = capituloActual.contenido_url;
+    } else if (capituloActual.contenido_url.startsWith('/')) {
+      pdfUrl = API_BASE + capituloActual.contenido_url;
+    }
+  }
+
+  const irAnterior = () => {
+    console.log('Botón Anterior presionado. Índice actual:', indice);
+    if (indice > 0) {
+      setCargando(true);
+      setIndice(indice - 1);
+      console.log('Nuevo índice:', indice - 1);
+    }
+  };
+
+  const irSiguiente = () => {
+    console.log('Botón Siguiente presionado. Índice actual:', indice);
+    if (indice < capitulos.length - 1) {
+      setCargando(true);
+      setIndice(indice + 1);
+      console.log('Nuevo índice:', indice + 1);
+    }
+  };
+
+  if (!capituloActual) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.mensaje}>No hay capítulo disponible.</Text>
+        <Text style={styles.mensajeSub}>Debug: {debug}</Text>
+        <TouchableOpacity style={styles.controlBtn} onPress={() => navigation.goBack()}>
+          <Text style={styles.controlText}>← Volver</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      {/* Barra superior */}
-      <View style={styles.topBar}>
+      {/* Barra superior con KEY forzada para re-render */}
+      <View key={`topbar-${indice}`} style={styles.topBar}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <Text style={styles.backButtonText}>← Salir</Text>
         </TouchableOpacity>
-        <Text style={styles.topTitle} numberOfLines={1}>{titulo}</Text>
+        <Text style={styles.topTitle} numberOfLines={1}>
+          {tituloObra} · Cap. {capituloActual.numero_capitulo}
+        </Text>
       </View>
 
-      {/* Zona de lectura */}
-      {esUrlWeb && Platform.OS === 'web' ? (
-        <iframe src={pdfUrl} title={titulo} style={styles.iframe} />
-      ) : (
-        <View style={styles.placeholder}>
-          <Text style={styles.placeholderIcon}>📄</Text>
-          <Text style={styles.placeholderTitle}>{titulo}</Text>
-          <Text style={styles.placeholderText}>
-            Este capítulo está listo para leerse.{'\n'}
-            Cuando sirvamos los PDFs desde el backend (Fase 1),{'\n'}
-            aquí aparecerá el visor completo.
-          </Text>
-          <Text style={styles.placeholderPath} numberOfLines={2}>{pdfUrl}</Text>
-        </View>
-      )}
+      {/* Debug visible en pantalla */}
+      <View style={styles.debugBar}>
+        <Text style={styles.debugText}>{debug}</Text>
+      </View>
 
-      {/* Controles inferiores (tu diseño, con colores de tu tema) */}
-      <View style={styles.controls}>
-        <TouchableOpacity style={styles.controlBtn} onPress={goToPrevPage}>
-          <Text style={styles.controlText}>← Anterior</Text>
+      {/* Visor del PDF */}
+      <View style={styles.viewer}>
+        {cargando && (
+          <View style={styles.loader}>
+            <ActivityIndicator size="large" color={COLORS.gold} />
+          </View>
+        )}
+        {Platform.OS === 'web' ? (
+          pdfUrl ? (
+            <iframe
+              key={`pdf-${indice}-${pdfUrl}`}
+              src={pdfUrl}
+              title={`Capitulo ${capituloActual.numero_capitulo}`}
+              style={styles.iframe}
+              onLoad={() => setCargando(false)}
+            />
+          ) : (
+            <View style={styles.center}>
+              <Text style={styles.mensaje}>Este capítulo no tiene archivo disponible.</Text>
+            </View>
+          )
+        ) : (
+          <View style={styles.center}>
+            <Text style={styles.mensaje}>El visor de PDF se muestra en la versión web y en el APK final.</Text>
+            <Text style={styles.mensajeSub}>{pdfUrl}</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Controles inferiores con KEY forzada */}
+      <View key={`controls-${indice}`} style={styles.controls}>
+        <TouchableOpacity
+          style={[styles.controlBtn, indice === 0 && styles.controlBtnOff]}
+          onPress={irAnterior}
+          disabled={indice === 0}
+        >
+          <Text style={[styles.controlText, indice === 0 && styles.controlTextOff]}>← Anterior</Text>
         </TouchableOpacity>
-        <Text style={styles.pageIndicator}>{pagina} / {totalPaginas}</Text>
-        <TouchableOpacity style={styles.controlBtn} onPress={goToNextPage}>
-          <Text style={styles.controlText}>Siguiente →</Text>
+
+        <Text style={styles.pageIndicator}>
+          {indice + 1} / {capitulos.length}
+        </Text>
+
+        <TouchableOpacity
+          style={[styles.controlBtn, indice === capitulos.length - 1 && styles.controlBtnOff]}
+          onPress={irSiguiente}
+          disabled={indice === capitulos.length - 1}
+        >
+          <Text style={[styles.controlText, indice === capitulos.length - 1 && styles.controlTextOff]}>Siguiente →</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -55,18 +141,22 @@ export default function ReaderScreen({ route, navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 30 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingTop: 50, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: COLORS.surface, borderBottomWidth: 1, borderBottomColor: COLORS.border },
   backButton: { backgroundColor: COLORS.background, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: COLORS.border, marginRight: 12 },
   backButtonText: { color: COLORS.white, fontWeight: 'bold', fontSize: 12 },
   topTitle: { flex: 1, color: COLORS.gold, fontSize: 15, fontWeight: 'bold' },
-  iframe: { flex: 1, width: '100%', border: 'none', backgroundColor: COLORS.surface },
-  placeholder: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 30 },
-  placeholderIcon: { fontSize: 60, marginBottom: 16 },
-  placeholderTitle: { color: COLORS.white, fontSize: 20, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
-  placeholderText: { color: COLORS.gray, fontSize: 14, textAlign: 'center', lineHeight: 22, marginBottom: 16 },
-  placeholderPath: { color: COLORS.gray, fontSize: 10, textAlign: 'center', opacity: 0.6 },
+  debugBar: { backgroundColor: '#333', padding: 8, alignItems: 'center' },
+  debugText: { color: '#0f0', fontSize: 12, fontFamily: 'monospace' },
+  viewer: { flex: 1, backgroundColor: COLORS.surface, position: 'relative' },
+  iframe: { flex: 1, width: '100%', height: '100%', border: 'none', backgroundColor: '#000' },
+  loader: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background, zIndex: 5 },
+  mensaje: { color: COLORS.white, fontSize: 16, textAlign: 'center', marginBottom: 12 },
+  mensajeSub: { color: COLORS.gray, fontSize: 10, textAlign: 'center', opacity: 0.7 },
   controls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, backgroundColor: COLORS.surface, borderTopWidth: 1, borderTopColor: COLORS.border },
-  controlBtn: { backgroundColor: COLORS.gold, padding: 10, borderRadius: 8 },
-  controlText: { color: COLORS.background, fontWeight: 'bold' },
+  controlBtn: { backgroundColor: COLORS.gold, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  controlBtnOff: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
+  controlText: { color: COLORS.background, fontWeight: 'bold', fontSize: 14 },
+  controlTextOff: { color: COLORS.gray },
   pageIndicator: { color: COLORS.white, fontSize: 16, fontWeight: 'bold' },
 });

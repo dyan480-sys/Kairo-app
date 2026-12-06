@@ -1,5 +1,10 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
+node_modules
+.expo
+dist
+.env
+
 # dependencies
 node_modules/
 

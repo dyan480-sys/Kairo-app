@@ -1,98 +1,130 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../theme/theme';
+import { navigationRef } from '../navigationRef';
 
-export default function ProfileScreen({ navigation, route }) {
-  const usuario = route.params?.usuario || { nombre: 'Usuario', monedas: 0, nivel: 0 };
+const KEY_USUARIO = '@Kairo_Usuario';
+const KEY_TAMANO = '@Kairo_Tamano';
 
-  const handleLogout = () => {
-    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+export default function ProfileScreen({ navigation }) {
+  const [usuario, setUsuario] = useState({ nombre: 'Usuario', correo: '' });
+  const [configAbierta, setConfigAbierta] = useState(false);
+  const [tamanoLetra, setTamanoLetra] = useState('mediano');
+
+  useEffect(() => {
+    cargarDatos();
+  }, []);
+
+  const cargarDatos = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(KEY_USUARIO);
+      if (raw) {
+        const data = JSON.parse(raw);
+        setUsuario({
+          nombre: data.nombre || 'Usuario',
+          correo: data.correo || '',
+        });
+      }
+      const tamano = await AsyncStorage.getItem(KEY_TAMANO);
+      if (tamano) setTamanoLetra(tamano);
+    } catch (e) {
+      console.error('Error cargando datos:', e);
+    }
   };
 
-  return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.headerTitle}>Perfil KAIRO</Text>
+  const cambiarTamano = async (nuevo) => {
+    setTamanoLetra(nuevo);
+    await AsyncStorage.setItem(KEY_TAMANO, nuevo);
+  };
+
+  const cerrarSesion = async () => {
+    try {
+      await AsyncStorage.removeItem(KEY_USUARIO);
+      await AsyncStorage.removeItem(KEY_TAMANO);
       
-      {/* Tarjeta de Información Principal */}
+      if (navigationRef.current) {
+        navigationRef.current.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        });
+      }
+    } catch (e) {
+      console.error('Error al cerrar sesión:', e);
+    }
+  };
+
+  const inicial = usuario.nombre.charAt(0).toUpperCase();
+  const tamanoTexto = tamanoLetra === 'pequeno' ? 12 : tamanoLetra === 'grande' ? 18 : 14;
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <Text style={styles.titulo}>Mi Cuenta</Text>
+
       <View style={styles.card}>
-        <View style={styles.avatarContainer}>
-          <Text style={styles.avatarText}>{usuario.nombre.charAt(0).toUpperCase()}</Text>
+        <View style={styles.avatar}>
+          <Text style={styles.inicial}>{inicial}</Text>
         </View>
-        <Text style={styles.userName}>{usuario.nombre}</Text>
-        <Text style={styles.userRank}>Rango: Lector Nuevo</Text>
-        
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{usuario.nivel}</Text>
-            <Text style={styles.statLabel}>Nivel</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.statItem}>
-            <Text style={styles.statValueGold}>{usuario.monedas} 🪙</Text>
-            <Text style={styles.statLabel}>Monedas</Text>
-          </View>
-        </View>
+        <Text style={styles.nombre}>{usuario.nombre}</Text>
+        <Text style={styles.correo}>{usuario.correo}</Text>
       </View>
 
-      {/* Lista de Opciones estilo moderno */}
-      <View style={styles.menuContainer}>
-        <TouchableOpacity style={styles.menuItem}>
-          <Text style={styles.menuText}>Mis Obras Guardadas</Text>
-          <Text style={styles.menuArrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.menuItem}>
-          <Text style={styles.menuText}>Historial de Lectura</Text>
-          <Text style={styles.menuArrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.menuItem}>
-          <Text style={styles.menuText}>Configuración</Text>
-          <Text style={styles.menuArrow}>›</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Botón de Cerrar Sesión Elegante */}
-      <TouchableOpacity style={styles.btnLogout} onPress={handleLogout}>
-        <Text style={styles.btnLogoutText}>Cerrar Sesión</Text>
+      <TouchableOpacity style={styles.boton} onPress={() => navigation.navigate('ObrasGuardadas')}>
+        <Text style={[styles.botonTexto, { fontSize: tamanoTexto }]}>Mis Obras Guardadas</Text>
+        <Text style={styles.flecha}>›</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity style={styles.boton} onPress={() => setConfigAbierta(!configAbierta)}>
+        <Text style={[styles.botonTexto, { fontSize: tamanoTexto }]}>Configuración</Text>
+        <Text style={[styles.flecha, configAbierta && styles.flechaAbierta]}>›</Text>
+      </TouchableOpacity>
+
+      {configAbierta && (
+        <View style={styles.configPanel}>
+          <Text style={[styles.configLabel, { fontSize: tamanoTexto }]}>Tamaño de letra</Text>
+          <View style={styles.tamanoBotones}>
+            {['pequeno', 'mediano', 'grande'].map((tam) => (
+              <TouchableOpacity
+                key={tam}
+                style={[styles.tamanoBtn, tamanoLetra === tam && styles.tamanoBtnActivo]}
+                onPress={() => cambiarTamano(tam)}
+              >
+                <Text style={[styles.tamanoTexto, tamanoLetra === tam && styles.tamanoTextoActivo]}>
+                  {tam.charAt(0).toUpperCase() + tam.slice(1)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <TouchableOpacity style={styles.cerrarBtn} onPress={cerrarSesion}>
+            <Text style={styles.cerrarTexto}>Cerrar sesión</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, padding: 24 },
-  headerTitle: { fontSize: 28, fontWeight: 'bold', color: COLORS.white, marginBottom: 24, marginTop: 20 },
-  
-  card: { 
-    backgroundColor: COLORS.surface, borderRadius: 20, padding: 24, 
-    alignItems: 'center', marginBottom: 24, borderWidth: 1, borderColor: COLORS.border 
-  },
-  avatarContainer: { 
-    width: 80, height: 80, borderRadius: 40, backgroundColor: COLORS.gold, 
-    justifyContent: 'center', alignItems: 'center', marginBottom: 16 
-  },
-  avatarText: { fontSize: 32, fontWeight: 'bold', color: COLORS.background },
-  userName: { fontSize: 22, fontWeight: 'bold', color: COLORS.white, marginBottom: 4 },
-  userRank: { fontSize: 14, color: COLORS.gray, marginBottom: 20, textTransform: 'uppercase', letterSpacing: 1 },
-  
-  statsRow: { flexDirection: 'row', width: '100%', justifyContent: 'space-around', alignItems: 'center' },
-  statItem: { alignItems: 'center' },
-  statValue: { fontSize: 20, fontWeight: 'bold', color: COLORS.white },
-  statValueGold: { fontSize: 20, fontWeight: 'bold', color: COLORS.gold },
-  statLabel: { fontSize: 12, color: COLORS.gray, marginTop: 4 },
-  divider: { width: 1, height: 40, backgroundColor: COLORS.border },
-
-  menuContainer: { marginBottom: 24 },
-  menuItem: { 
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: COLORS.surface, padding: 18, borderRadius: 12, marginBottom: 10,
-    borderWidth: 1, borderColor: 'transparent' 
-  },
-  menuText: { fontSize: 16, color: COLORS.white, fontWeight: '500' },
-  menuArrow: { fontSize: 20, color: COLORS.gray },
-
-  btnLogout: { 
-    backgroundColor: 'transparent', borderWidth: 1, borderColor: COLORS.error, 
-    padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 10 
-  },
-  btnLogoutText: { color: COLORS.error, fontWeight: 'bold', fontSize: 16 },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  content: { padding: 20, paddingTop: 50, paddingBottom: 40 },
+  titulo: { fontSize: 22, fontWeight: 'bold', color: COLORS.white, marginBottom: 20 },
+  card: { backgroundColor: COLORS.surface, borderRadius: 12, padding: 20, alignItems: 'center', marginBottom: 20, maxWidth: 280, alignSelf: 'center', width: '100%' },
+  avatar: { width: 70, height: 70, borderRadius: 35, backgroundColor: COLORS.gold, justifyContent: 'center', alignItems: 'center', marginBottom: 10 },
+  inicial: { fontSize: 28, fontWeight: 'bold', color: COLORS.background },
+  nombre: { fontSize: 18, fontWeight: 'bold', color: COLORS.white, marginBottom: 4 },
+  correo: { fontSize: 13, color: COLORS.gray },
+  boton: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: COLORS.surface, padding: 16, borderRadius: 8, marginBottom: 12 },
+  botonTexto: { fontSize: 15, color: COLORS.white, fontWeight: '600' },
+  flecha: { fontSize: 22, color: COLORS.gray },
+  flechaAbierta: { transform: [{ rotate: '90deg' }] },
+  configPanel: { backgroundColor: COLORS.surface, padding: 16, borderRadius: 8, marginBottom: 12, marginTop: -8 },
+  configLabel: { color: COLORS.white, fontWeight: '600', marginBottom: 10 },
+  tamanoBotones: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  tamanoBtn: { flex: 1, padding: 10, borderRadius: 6, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
+  tamanoBtnActivo: { backgroundColor: COLORS.gold, borderColor: COLORS.gold },
+  tamanoTexto: { color: COLORS.gray, fontWeight: '600' },
+  tamanoTextoActivo: { color: COLORS.background },
+  cerrarBtn: { padding: 12, borderRadius: 8, borderWidth: 1, borderColor: COLORS.gold, alignItems: 'center', marginTop: 10 },
+  cerrarTexto: { fontSize: 14, color: COLORS.gold, fontWeight: 'bold' },
 });

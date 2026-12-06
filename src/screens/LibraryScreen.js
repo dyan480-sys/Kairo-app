@@ -1,100 +1,127 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, Image, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { COLORS } from '../theme/theme';
 
-export default function LibraryScreen({ route, navigation }) {
-  const usuario = route.params?.usuario || { monedas: 0 };
-  const [monedas, setMonedas] = useState(usuario.monedas);
+import soloLevelingImg from '../../assets/covers/solo-leveling.jpeg';
+import deathNoteImg from '../../assets/covers/death-note.jpeg';
+import drStoneImg from '../../assets/covers/dr-stone.jpg';
+import fmaImg from '../../assets/covers/Fullmetal-Alchemist.jpg';
+import casateImg from '../../assets/covers/casate-con-mi-esposo.jpeg';
+import doncellaImg from '../../assets/covers/la-doncella-secreta-del-conde.jpg';
+import operacionImg from '../../assets/covers/operacion-amor-puro.jpg';
 
-  // Datos simulados (luego vendrán de la BD)
-  const misObras = [
-    { id: '1', titulo: "Solo Leveling", cap: 3, estado: "Leyendo", progreso: 45, img: null },
-    { id: '2', titulo: "Torre de Dios", cap: 1, estado: "Nuevo", progreso: 5, img: null },
-  ];
+const imgPorTitulo = (t) => {
+  if (!t) return soloLevelingImg;
+  if (t.includes('Solo Leveling')) return soloLevelingImg;
+  if (t.includes('Death Note')) return deathNoteImg;
+  if (t.includes('Dr. Stone')) return drStoneImg;
+  if (t.includes('Fullmetal')) return fmaImg;
+  if (t.includes('Cásate')) return casateImg;
+  if (t.includes('doncella')) return doncellaImg;
+  if (t.includes('Operación')) return operacionImg;
+  return soloLevelingImg;
+};
+
+export default function LibraryScreen({ navigation }) {
+  const [obras, setObras] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const cargar = async () => {
+      try {
+        const res = await fetch('http://localhost:3000/obras');
+        if (res.ok) {
+          const data = await res.json();
+          setObras(data.map((o) => ({ ...o, img: imgPorTitulo(o.titulo) })));
+        } else {
+          throw new Error('sin respuesta');
+        }
+      } catch (e) {
+        setObras([
+          { id_obra: 7, titulo: 'Solo Leveling', generos: ['Accion', 'Fantasia'], total_capitulos: 6 },
+          { id_obra: 2, titulo: 'Death Note', generos: ['Misterio', 'Accion'], total_capitulos: 7 },
+          { id_obra: 3, titulo: 'Dr. Stone', generos: ['Accion', 'Comedia'], total_capitulos: 6 },
+          { id_obra: 4, titulo: 'Fullmetal Alchemist', generos: ['Accion', 'Fantasia'], total_capitulos: 5 },
+          { id_obra: 1, titulo: 'Cásate con mi esposo', generos: ['Romance', 'Drama'], total_capitulos: 7 },
+          { id_obra: 5, titulo: 'La doncella secreta del conde', generos: ['Romance', 'Drama'], total_capitulos: 5 },
+          { id_obra: 6, titulo: 'Operación: Amor Puro', generos: ['Romance', 'Comedia'], total_capitulos: 8 },
+        ].map((o) => ({ ...o, img: imgPorTitulo(o.titulo) })));
+      } finally {
+        setLoading(false);
+      }
+    };
+    cargar();
+  }, []);
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={COLORS.gold} />
+      </View>
+    );
+  }
+
+  const renderItem = ({ item }) => (
+    <TouchableOpacity
+      style={styles.card}
+      activeOpacity={0.7}
+      onPress={() => navigation.navigate('Detail', {
+        id: item.id_obra,
+        obra: { id_obra: item.id_obra, titulo: item.titulo, autor: item.autor, img: item.img },
+      })}
+    >
+      <Image source={item.img} style={styles.cardImage} resizeMode="cover" />
+      <Text style={styles.cardTitle} numberOfLines={1}>{item.titulo}</Text>
+      <Text style={styles.cardGenero} numberOfLines={1}>
+        {item.generos && item.generos.length ? item.generos.join(' · ') : 'Sin género'}
+      </Text>
+      <Text style={styles.cardCaps}>{item.total_capitulos ?? 0} capítulos</Text>
+    </TouchableOpacity>
+  );
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.headerTitle}>Mi Biblioteca</Text>
-      
-      {/* Tarjeta de Saldo Mejorada */}
-      <View style={styles.walletCard}>
-        <Text style={styles.walletLabel}>SALDO KAIRO</Text>
-        <View style={styles.coinsRow}>
-          <Text style={styles.coinIcon}>🪙</Text>
-          <Text style={styles.coinsText}>{monedas} Monedas</Text>
-        </View>
-      </View>
+    <View style={styles.container}>
+      <Text style={styles.headerTitle}>Biblioteca</Text>
+      <Text style={styles.subtitle}>Todas las obras disponibles en KAIRO</Text>
 
-      <Text style={styles.sectionTitle}>Continúa leyendo</Text>
-      
-      {misObras.map((obra) => (
-        <View key={obra.id} style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View>
-              <Text style={styles.cardTitle}>{obra.titulo}</Text>
-              <Text style={styles.cardProgress}>Progreso: Capítulo {obra.cap}</Text>
-            </View>
-            <Text style={[styles.statusBadge, obra.estado === 'Leyendo' ? styles.statusReading : styles.statusNew]}>
-              {obra.estado}
-            </Text>
-          </View>
-          
-          {/* Barra de progreso dorada */}
-          <View style={styles.progressBarBg}>
-            <View style={[styles.progressBarFill, { width: `${obra.progreso}%` }]} />
-          </View>
-
-          <View style={styles.buttonRow}>
-            {/* CAMBIO CLAVE: Este botón ahora navega a DetailScreen */}
-            <TouchableOpacity 
-              style={styles.btnPrimary}
-              onPress={() => navigation.navigate('Detail', { 
-                obra: { titulo: obra.titulo, autor: "Autor", desc: "Sinopsis...", img: obra.img } 
-              })}
-            >
-              <Text style={styles.btnPrimaryText}>Leer ahora</Text>
-            </TouchableOpacity>
-            
-            <TouchableOpacity style={styles.btnSecondary}>
-              <Text style={styles.btnSecondaryText}>Desbloquear (30 🪙)</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      ))}
-      <View style={{ height: 40 }} />
-    </ScrollView>
+      <FlatList
+        data={obras}
+        keyExtractor={(item) => String(item.id_obra)}
+        renderItem={renderItem}
+        numColumns={3}
+        columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.grid}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, padding: 24, paddingTop: 50 },
-  headerTitle: { fontSize: 28, fontWeight: 'bold', color: COLORS.white, marginBottom: 20 },
-  
-  walletCard: { 
-    backgroundColor: COLORS.surface, borderRadius: 16, padding: 20, marginBottom: 30,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    borderWidth: 1, borderColor: COLORS.gold // Borde dorado sutil
+  container: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 14, paddingTop: 50 },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
+  headerTitle: { fontSize: 28, fontWeight: 'bold', color: COLORS.white, marginBottom: 6, paddingHorizontal: 6 },
+  subtitle: { fontSize: 13, color: COLORS.gray, marginBottom: 18, paddingHorizontal: 6 },
+  grid: { paddingBottom: 40 },
+  row: { justifyContent: 'space-between' },
+  card: {
+    width: '33%',
+    backgroundColor: COLORS.surface,
+    borderRadius: 10,
+    marginBottom: 16,
+    padding: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  walletLabel: { fontSize: 12, color: COLORS.gray, letterSpacing: 1 },
-  coinsRow: { flexDirection: 'row', alignItems: 'center' },
-  coinIcon: { fontSize: 18, marginRight: 6 },
-  coinsText: { fontSize: 18, fontWeight: 'bold', color: COLORS.gold },
-
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.white, marginBottom: 16 },
-  card: { backgroundColor: COLORS.surface, padding: 18, borderRadius: 16, marginBottom: 16, borderWidth: 1, borderColor: COLORS.border },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  cardTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.white },
-  cardProgress: { fontSize: 13, color: COLORS.gray, marginTop: 4 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, fontSize: 11, fontWeight: 'bold' },
-  statusReading: { backgroundColor: COLORS.gold, color: COLORS.background },
-  statusNew: { backgroundColor: COLORS.surface, color: COLORS.gray, borderWidth: 1, borderColor: COLORS.border },
-  
-  progressBarBg: { height: 4, backgroundColor: COLORS.border, borderRadius: 2, marginBottom: 16, overflow: 'hidden' },
-  progressBarFill: { height: '100%', backgroundColor: COLORS.gold },
-  
-  buttonRow: { flexDirection: 'row', gap: 10 },
-  btnPrimary: { flex: 1, backgroundColor: COLORS.gold, padding: 14, borderRadius: 10, alignItems: 'center' },
-  btnPrimaryText: { color: COLORS.background, fontWeight: 'bold', fontSize: 14 },
-  btnSecondary: { flex: 1, backgroundColor: 'transparent', padding: 14, borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: COLORS.border },
-  btnSecondaryText: { color: COLORS.gray, fontWeight: 'bold', fontSize: 13 },
+  // 👇 Rectángulo vertical (proporción de portada de manga, NO cuadrado)
+   cardImage: {
+    width: '97%',
+    height: 260,
+    borderRadius: 6,
+    marginBottom: 7,
+    backgroundColor: COLORS.background,
+     },
+  cardTitle: { fontSize: 12, fontWeight: 'bold', color: COLORS.white, marginBottom: 2 },
+  cardGenero: { fontSize: 10, color: COLORS.gold, marginBottom: 2 },
+  cardCaps: { fontSize: 10, color: COLORS.gray },
 });

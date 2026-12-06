@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator, Modal } from 'react-native';
 import { COLORS } from '../theme/theme';
-
+import AsyncStorage from '@react-native-async-storage/async-storage';
 export default function LoginScreen({ navigation }) {
   const [esRegistro, setEsRegistro] = useState(false);
   const [nombre, setNombre] = useState(''); 
@@ -32,7 +32,16 @@ export default function LoginScreen({ navigation }) {
       if (respuesta.ok) {
         setCargando(false);
         if (esRegistro) { showAlert('¡Cuenta creada con éxito! Ahora inicia sesión.', 'success'); setEsRegistro(false); setPassword(''); } 
-        else { navigation.navigate('MainTabs', { screen: 'Perfil', params: { usuario: data.usuario } }); }
+       else {
+          // Guardar usuario en AsyncStorage para que el Perfil lo pueda leer
+          const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+          await AsyncStorage.setItem('@Kairo_Usuario', JSON.stringify({
+            nombre: data.usuario.nombre,
+            correo: data.usuario.correo,
+            id_usuario: data.usuario.id_usuario,
+          }));
+          navigation.navigate('MainTabs', { screen: 'Perfil', params: { usuario: data.usuario } });
+        }
       } else { setCargando(false); showAlert(data.message || 'Ocurrió un error inesperado.'); }
     } catch (error) { setCargando(false); showAlert('No se pudo conectar con el servidor backend.'); }
   };
