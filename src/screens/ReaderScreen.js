@@ -127,33 +127,34 @@ export default function ReaderScreen({ route, navigation }) {
 
       {/* Visor del PDF */}
       <View style={styles.viewer}>
-        {cargando && (
-          <View style={styles.loader}>
-            <ActivityIndicator size="large" color={COLORS.gold} />
-          </View>
-        )}
         {Platform.OS === "web" ? (
-          pdfUrl ? (
-            <iframe
-              key={`pdf-${indice}-${pdfUrl}`}
-              src={pdfUrl}
-              title={`Capitulo ${capituloActual.numero_capitulo}`}
-              style={styles.iframe}
-              onLoad={() => setCargando(false)}
-            />
-          ) : (
-            <View style={styles.center}>
-              <Text style={styles.mensaje}>
-                Este capítulo no tiene archivo disponible.
-              </Text>
-            </View>
-          )
+          // WEB: iframe con loader
+          <>
+            {cargando && (
+              <View style={styles.loader}>
+                <ActivityIndicator size="large" color={COLORS.gold} />
+              </View>
+            )}
+            {pdfUrl ? (
+              <iframe
+                key={`pdf-${indice}-${pdfUrl}`}
+                src={pdfUrl}
+                title={`Capitulo ${capituloActual.numero_capitulo}`}
+                style={styles.iframe}
+                onLoad={() => setCargando(false)}
+              />
+            ) : (
+              <View style={styles.center}>
+                <Text style={styles.mensaje}>
+                  Este capítulo no tiene archivo disponible.
+                </Text>
+              </View>
+            )}
+          </>
         ) : (
-          // En Android: botón para abrir el PDF
+          // ANDROID: botón directo, SIN loader (siempre visible)
           <View style={styles.center}>
-            <Text style={styles.mensaje}>
-              {tituloObra}
-            </Text>
+            <Text style={styles.mensaje}>{tituloObra}</Text>
             <Text style={styles.mensajeSub}>
               Capítulo {capituloActual.numero_capitulo}
             </Text>
@@ -161,17 +162,18 @@ export default function ReaderScreen({ route, navigation }) {
               {indice + 1} de {capitulos.length}
             </Text>
 
-            <TouchableOpacity
-              style={styles.openBtn}
-              onPress={abrirPdf}
-              disabled={cargando}
-            >
-              {cargando ? (
-                <ActivityIndicator size="small" color={COLORS.background} />
-              ) : (
+            {pdfUrl ? (
+              <TouchableOpacity
+                style={styles.openBtn}
+                onPress={abrirPdf}
+              >
                 <Text style={styles.openBtnText}>📖 Abrir capítulo</Text>
-              )}
-            </TouchableOpacity>
+              </TouchableOpacity>
+            ) : (
+              <Text style={[styles.mensajeSub, { marginTop: 20 }]}>
+                Este capítulo no tiene archivo disponible.
+              </Text>
+            )}
 
             <Text style={styles.hint}>
               Se abrirá en tu visor de PDF favorito
